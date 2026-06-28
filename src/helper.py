@@ -306,6 +306,45 @@ def generate_dividends(transactions: pd.DataFrame) -> pd.DataFrame:
     return dividends_summary
 
 
+def generate_recent_monthly_dividends(
+    transactions: pd.DataFrame, months: int = 6
+) -> pd.DataFrame:
+    """Sum dividend income by calendar month for the last *months* months."""
+    empty = pd.DataFrame(columns=["Month", "Total Dividends (base)"])
+
+    if transactions.empty or "Action" not in transactions.columns:
+        return empty
+
+    dividends = transactions[transactions["Action"] == "DIVIDEND"].copy()
+    if dividends.empty:
+        return empty
+
+    dividends["Date"] = pd.to_datetime(dividends["Date"], errors="coerce")
+    dividends["Value (base)"] = pd.to_numeric(
+        dividends["Value (base)"], errors="coerce"
+    )
+    dividends = dividends.dropna(subset=["Date", "Value (base)"])
+    if dividends.empty:
+        return empty
+
+    today = pd.Timestamp.today().normalize()
+    period_end = today.to_period("M")
+    period_start = period_end - (months - 1)
+    all_months = pd.period_range(period_start, period_end, freq="M")
+
+    dividends["Month"] = dividends["Date"].dt.to_period("M")
+    grouped = dividends.groupby("Month")["Value (base)"].sum()
+
+    rows = [
+        {
+            "Month": month.strftime("%b %Y"),
+            "Total Dividends (base)": round(float(grouped.get(month, 0.0)), 4),
+        }
+        for month in all_months
+    ]
+    return pd.DataFrame(rows)
+
+
 def generate_portfolio_dividends(dividends_df: pd.DataFrame) -> pd.DataFrame:
     portfolio_dividends = (
         dividends_df.groupby(["Year", "Portfolio"], as_index=False)["Total Dividends"]

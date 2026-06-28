@@ -82,7 +82,7 @@ tab_overview, tab_holdings, tab_dividends, tab_returns, tab_transactions = st.ta
 )
 
 with tab_overview:
-    render_overview(portfolio_summary)
+    render_overview(portfolio_summary, transactions)
 
 with tab_holdings:
     render_holdings(holdings_df)
