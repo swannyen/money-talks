@@ -207,6 +207,9 @@ Add it to `.streamlit/secrets.toml` or Streamlit Cloud secrets.
 **Empty dashboard after setup**  
 Add transactions via **Add Transaction**, or load historical data into the `transactions` table (column names are snake_case in Postgres; the app maps them automatically).
 
+**`WARN: More than one requirements file detected` on Streamlit Cloud**  
+Streamlit only uses one dependency file. Keep `requirements.txt` for deploy deps and avoid a second `pyproject.toml` / `uv.lock` / `Pipfile` in the repo root unless you intend to switch package managers.
+
 **Ticker price or metadata missing**  
 Yahoo Finance may not have data for every symbol. Check the ticker format (e.g. `D05.SI` for Singapore listings).
 

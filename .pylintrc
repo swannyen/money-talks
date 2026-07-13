@@ -1,0 +1,31 @@
+[MAIN]
+py-version = 3.12
+
+[MESSAGES CONTROL]
+disable =
+    missing-module-docstring,
+    missing-class-docstring,
+    missing-function-docstring,
+    too-many-instance-attributes,
+    too-many-locals,
+    too-many-branches,
+    too-many-statements,
+    broad-exception-caught,
+    duplicate-code
+
+[FORMAT]
+max-line-length = 100
+
+[IMPORTS]
+known-third-party =
+    streamlit,
+    pandas,
+    pydantic,
+    sqlalchemy,
+    dotenv,
+    yfinance,
+    plotly,
+    openpyxl,
+    psycopg2,
+    tqdm,
+    requests
