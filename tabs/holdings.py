@@ -22,8 +22,10 @@ _FILTER_RED = "Show red"
 
 def render_holdings(holdings_df: pd.DataFrame) -> None:
     st.header("Holdings")
+
     if holdings_df.empty:
-        st.info("No holdings to display.")
+        st.caption("No open positions yet.")
+        st.dataframe(holdings_df, width="stretch", hide_index=True)
         return
 
     highlight_mode = st.radio(
@@ -37,9 +39,18 @@ def render_holdings(holdings_df: pd.DataFrame) -> None:
     )
 
     above_cost = _price_vs_cost_mask(holdings_df)
-    above_cost_count = int(above_cost.fillna(False).sum())
-    below_cost_count = int((above_cost == False).sum())
-    st.caption(f"Current holdings: {above_cost_count} above avg cost, {below_cost_count} below avg cost")
+    if highlight_mode == _FILTER_GREEN:
+        count = int(above_cost.fillna(False).sum())
+        st.caption(
+            f"{count} ticker(s) trading above your average cost — "
+            "positions you are currently earning on."
+        )
+    elif highlight_mode == _FILTER_RED:
+        count = int((above_cost == False).sum())
+        st.caption(
+            f"{count} ticker(s) trading below your average cost — "
+            "candidates to average down."
+        )
 
     st.dataframe(
         _style_holdings(holdings_df, highlight_mode, above_cost),

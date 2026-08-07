@@ -4,6 +4,9 @@ import streamlit as st
 from src.auth import require_login, render_logout_button
 from src.db import PostgresDB
 from src.helper import (
+    EMPTY_DIVIDEND_RECOVERY_COLUMNS,
+    EMPTY_REALISED_PL_COLUMNS,
+    EMPTY_TOTAL_RETURN_COLUMNS,
     generate_dividends,
     generate_dividend_recovery_sheet,
     generate_holdings,
@@ -44,17 +47,17 @@ def build_portfolio_data(transactions_df: pd.DataFrame):
     try:
         realised_pl = generate_realised_pl_sheet(transactions_df)
     except Exception:
-        realised_pl = pd.DataFrame()
+        realised_pl = pd.DataFrame(columns=EMPTY_REALISED_PL_COLUMNS)
 
     try:
         total_return = generate_total_return_sheet(holdings, realised_pl, dividends)
     except Exception:
-        total_return = pd.DataFrame()
+        total_return = pd.DataFrame(columns=EMPTY_TOTAL_RETURN_COLUMNS)
 
     try:
         dividend_recovery = generate_dividend_recovery_sheet(holdings, dividends)
     except Exception:
-        dividend_recovery = pd.DataFrame()
+        dividend_recovery = pd.DataFrame(columns=EMPTY_DIVIDEND_RECOVERY_COLUMNS)
 
     return holdings, dividends, summary, realised_pl, total_return, dividend_recovery
 
@@ -62,12 +65,10 @@ def build_portfolio_data(transactions_df: pd.DataFrame):
 transactions = load_transactions()
 
 if transactions.empty:
-    st.warning(
-        "No transactions found in the database. Please ingest some transactions."
+    st.info(
+        "No transactions yet. The database is ready — "
+        "add your first entry from **Raw Transactions → Add Transaction**."
     )
-    st.stop()
-
-with st.spinner("Calculating portfolio data and fetching current prices..."):
     (
         holdings_df,
         dividends_df,
@@ -76,6 +77,16 @@ with st.spinner("Calculating portfolio data and fetching current prices..."):
         total_return_df,
         dividend_recovery_df,
     ) = build_portfolio_data(transactions)
+else:
+    with st.spinner("Calculating portfolio data and fetching current prices..."):
+        (
+            holdings_df,
+            dividends_df,
+            portfolio_summary,
+            realised_pl_df,
+            total_return_df,
+            dividend_recovery_df,
+        ) = build_portfolio_data(transactions)
 
 tab_overview, tab_holdings, tab_dividends, tab_returns, tab_transactions = st.tabs(
     ["Overview", "Holdings", "Dividends", "Realised P/L & Returns", "Raw Transactions"]

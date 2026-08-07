@@ -10,6 +10,86 @@ from src.models.transaction import Transaction
 
 BASE_CURRENCY = get_base_currency()
 
+EMPTY_HOLDINGS_COLUMNS = [
+    "Portfolio",
+    "Ticker",
+    "Asset Name",
+    "Asset Class",
+    "Currency",
+    "Net Quantity",
+    "Cost Basis Remaining (base)",
+    "Avg Cost (base)",
+    "Net Cashflow (base)",
+    "House Money (base)",
+    "Current Price Per Unit",
+    "Current Value",
+    "FX_RATE",
+    "Current Value (base)",
+    "Unrealised P/L (base)",
+    "Unrealised P/L % (base)",
+    "Portfolio Total Value (base)",
+    "Portfolio Weight (base)",
+]
+
+EMPTY_REALISED_PL_COLUMNS = [
+    "Date",
+    "Portfolio",
+    "Ticker",
+    "Asset Name",
+    "Asset Class",
+    "Currency",
+    "Quantity Sold",
+    "Sell Value (base)",
+    "Avg Cost Per Unit Before Sell (base)",
+    "Cost of Shares Sold (base)",
+    "Realised P/L (base)",
+    "Realised P/L % (base)",
+]
+
+EMPTY_PORTFOLIO_SUMMARY_COLUMNS = [
+    "Portfolio",
+    "Total_Value_Base",
+    "Total_Cost_Base",
+    "Unrealised_PL_Base",
+    "PL_%",
+    "%_of_Total_NetWorth",
+]
+
+EMPTY_DIVIDENDS_COLUMNS = [
+    "Year",
+    "Portfolio",
+    "Ticker",
+    "Asset Name",
+    "Total Dividends",
+    "Average Monthly Dividend",
+]
+
+EMPTY_DIVIDEND_RECOVERY_COLUMNS = [
+    "Portfolio",
+    "Ticker",
+    "Asset Name",
+    "Cost Basis Remaining (base)",
+    "Total Dividends",
+    "Dividend Recovery %",
+    "Net Capital Remaining After Dividends",
+    "Paid For?",
+]
+
+EMPTY_TOTAL_RETURN_COLUMNS = [
+    "Portfolio",
+    "Ticker",
+    "Asset Name",
+    "Cost Basis Remaining (base)",
+    "Current Value (base)",
+    "Unrealised P/L (base)",
+    "Net Cashflow (base)",
+    "Total Dividends",
+    "Realised P/L (base)",
+    "Total Cost (base)",
+    "Total Return (base)",
+    "Total Return % (base)",
+]
+
 
 def create_new_transaction(transaction: Transaction) -> pd.DataFrame:
     # Validate the action
@@ -50,6 +130,9 @@ def create_new_transaction(transaction: Transaction) -> pd.DataFrame:
 def prepare_transactions_df(transactions: pd.DataFrame) -> pd.DataFrame:
     # Work on a copy to avoid mutating original
     df = transactions.copy()
+    if df.empty:
+        return df
+
     # Normalize action column (safety)
     df["Action"] = df["Action"].str.upper().str.strip()
     df["Ticker"] = df["Ticker"].str.strip()
@@ -162,8 +245,16 @@ def process_transactions_wac(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFra
                 }
             )
 
-    holdings_df = pd.DataFrame(holdings_rows)
-    realised_pl_df = pd.DataFrame(realised_rows)
+    holdings_df = (
+        pd.DataFrame(holdings_rows)
+        if holdings_rows
+        else pd.DataFrame(columns=EMPTY_HOLDINGS_COLUMNS[:10])
+    )
+    realised_pl_df = (
+        pd.DataFrame(realised_rows)
+        if realised_rows
+        else pd.DataFrame(columns=EMPTY_REALISED_PL_COLUMNS)
+    )
 
     return holdings_df, realised_pl_df
 
@@ -257,8 +348,14 @@ def generate_holdings(df: pd.DataFrame) -> pd.DataFrame:
     Returns:
     - pd.DataFrame: Holdings dataframe grouped by Portfolio and Ticker
     """
+    if df.empty:
+        return pd.DataFrame(columns=EMPTY_HOLDINGS_COLUMNS)
+
     df = prepare_transactions_df(df)
     holdings, _ = process_transactions_wac(df)
+    if holdings.empty:
+        return pd.DataFrame(columns=EMPTY_HOLDINGS_COLUMNS)
+
     holdings = attach_current_prices_values(holdings)
     holdings = attach_portfolio_weights(holdings)
     holdings = finalise_holdings(holdings)
@@ -267,8 +364,16 @@ def generate_holdings(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def generate_dividends(transactions: pd.DataFrame) -> pd.DataFrame:
+    if transactions.empty or "Action" not in transactions.columns:
+        return pd.DataFrame(columns=EMPTY_DIVIDENDS_COLUMNS)
+
     dividends_df = transactions[transactions["Action"] == "DIVIDEND"].copy()
+    if dividends_df.empty:
+        return pd.DataFrame(columns=EMPTY_DIVIDENDS_COLUMNS)
+
     dividends_df = dividends_df.dropna(subset=["Date", "Value (base)"])
+    if dividends_df.empty:
+        return pd.DataFrame(columns=EMPTY_DIVIDENDS_COLUMNS)
 
     # Extract year
     dividends_df["Date"] = pd.to_datetime(dividends_df["Date"], errors="coerce")
@@ -374,6 +479,8 @@ def generate_portfolio_summary(holdings_df: pd.DataFrame) -> pd.DataFrame:
     """
     Generate portfolio-level summary from holdings sheet.
     """
+    if holdings_df.empty:
+        return pd.DataFrame(columns=EMPTY_PORTFOLIO_SUMMARY_COLUMNS)
 
     # Aggregate per portfolio
     summary = holdings_df.groupby("Portfolio", as_index=False).agg(
@@ -417,15 +524,22 @@ def generate_dividend_recovery_sheet(
     dividends_asset_df: pd.DataFrame,
 ) -> pd.DataFrame:
     """Generate a dividend recovery sheet per portfolio + ticker"""
+    if holdings_df.empty:
+        return pd.DataFrame(columns=EMPTY_DIVIDEND_RECOVERY_COLUMNS)
 
     # Aggregate just in case either sheet has duplicates
     holdings_summary = holdings_df.groupby(
         ["Portfolio", "Ticker", "Asset Name"], as_index=False
     )["Cost Basis Remaining (base)"].sum()
 
-    dividends_summary = dividends_asset_df.groupby(
-        ["Portfolio", "Ticker", "Asset Name"], as_index=False
-    )["Total Dividends"].sum()
+    if dividends_asset_df.empty or "Total Dividends" not in dividends_asset_df.columns:
+        dividends_summary = pd.DataFrame(
+            columns=["Portfolio", "Ticker", "Asset Name", "Total Dividends"]
+        )
+    else:
+        dividends_summary = dividends_asset_df.groupby(
+            ["Portfolio", "Ticker", "Asset Name"], as_index=False
+        )["Total Dividends"].sum()
 
     recovery_df = holdings_summary.merge(
         dividends_summary,
@@ -469,7 +583,7 @@ def generate_dividend_recovery_sheet(
 
 def finalise_realised_pl(realised_pl: pd.DataFrame) -> pd.DataFrame:
     if realised_pl.empty:
-        return realised_pl
+        return pd.DataFrame(columns=EMPTY_REALISED_PL_COLUMNS)
 
     realised_pl = realised_pl.copy()
 
@@ -495,6 +609,9 @@ def generate_realised_pl_sheet(df: pd.DataFrame) -> pd.DataFrame:
     """
     Generate realised P/L sheet from transaction dataframe.
     """
+    if df.empty:
+        return pd.DataFrame(columns=EMPTY_REALISED_PL_COLUMNS)
+
     df = prepare_transactions_df(df)
     _, realised_pl = process_transactions_wac(df)
     realised_pl = finalise_realised_pl(realised_pl)
@@ -508,6 +625,9 @@ def generate_total_return_sheet(
     using holdings, realised P/L and dividends,
     Generate total return sheet by combining realised P/L and dividends.
     """
+    if holdings_df.empty:
+        return pd.DataFrame(columns=EMPTY_TOTAL_RETURN_COLUMNS)
+
     holdings = holdings_df.copy()
 
     holdings_summary = holdings[
@@ -523,14 +643,24 @@ def generate_total_return_sheet(
     ]
 
     # Aggregate dividends per portfolio + ticker
-    dividends_summary = dividends_df.groupby(["Portfolio", "Ticker"], as_index=False)[
-        "Total Dividends"
-    ].sum()
+    if dividends_df.empty or "Total Dividends" not in dividends_df.columns:
+        dividends_summary = pd.DataFrame(
+            columns=["Portfolio", "Ticker", "Total Dividends"]
+        )
+    else:
+        dividends_summary = dividends_df.groupby(
+            ["Portfolio", "Ticker"], as_index=False
+        )["Total Dividends"].sum()
 
     # Aggregate realised P/L per portfolio + ticker
-    realised_pl_summary = realised_pl_df.groupby(
-        ["Portfolio", "Ticker"], as_index=False
-    )["Realised P/L (base)"].sum()
+    if realised_pl_df.empty or "Realised P/L (base)" not in realised_pl_df.columns:
+        realised_pl_summary = pd.DataFrame(
+            columns=["Portfolio", "Ticker", "Realised P/L (base)"]
+        )
+    else:
+        realised_pl_summary = realised_pl_df.groupby(
+            ["Portfolio", "Ticker"], as_index=False
+        )["Realised P/L (base)"].sum()
 
     total_return_df = holdings_summary.merge(
         dividends_summary,
