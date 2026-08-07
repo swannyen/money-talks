@@ -6,18 +6,14 @@ from src.config import get_app_password
 
 
 def require_login() -> bool:
-    """Show a login form until the user enters the correct password."""
+    """Show a login form when APP_PASSWORD is set; otherwise allow access."""
     if st.session_state.get("authenticated"):
         return True
 
     expected = get_app_password()
     if not expected:
-        st.error(
-            "This app is locked but no password is configured. "
-            "Set `APP_PASSWORD` in Streamlit Cloud secrets or in "
-            "`.streamlit/secrets.toml` for local runs."
-        )
-        st.stop()
+        st.session_state.authenticated = True
+        return True
 
     st.title("Money Talks")
     st.caption("Enter the password to view your portfolio data.")
@@ -36,6 +32,9 @@ def require_login() -> bool:
 
 
 def render_logout_button() -> None:
+    if not get_app_password():
+        return
+
     with st.sidebar:
         if st.button("Log out", width="stretch"):
             st.session_state.authenticated = False

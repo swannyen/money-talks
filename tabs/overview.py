@@ -11,15 +11,19 @@ def render_overview(
 ) -> None:
     st.header("Overview")
 
-    if not portfolio_summary.empty:
-        col1, col2 = st.columns([1, 1])
+    col1, col2 = st.columns([1, 1])
 
-        with col1:
-            st.subheader("Portfolio Summary")
-            st.dataframe(portfolio_summary, width="stretch", hide_index=True)
+    with col1:
+        st.subheader("Portfolio Summary")
+        if portfolio_summary.empty:
+            st.caption("No portfolio data yet.")
+        st.dataframe(portfolio_summary, width="stretch", hide_index=True)
 
-        with col2:
-            st.subheader("Portfolio Allocation")
+    with col2:
+        st.subheader("Portfolio Allocation")
+        if portfolio_summary.empty:
+            st.caption("No allocation to chart yet.")
+        else:
             fig = px.pie(
                 portfolio_summary,
                 values="Total_Value_Base",
@@ -27,8 +31,6 @@ def render_overview(
                 title="Portfolio Allocation",
             )
             st.plotly_chart(fig, width="stretch")
-    else:
-        st.info("No portfolio data to display.")
 
     render_recent_dividends(transactions)
 
@@ -36,31 +38,35 @@ def render_overview(
 def render_recent_dividends(transactions: pd.DataFrame) -> None:
     base_currency = get_base_currency()
     monthly = generate_recent_monthly_dividends(transactions)
+
     st.subheader("Dividends — Last 6 Months")
-    total = monthly["Total Dividends (base)"].sum()
-    if total == 0:
-        st.info("No dividends received in the last 6 months.")
-        return
-    
+    total = (
+        float(monthly["Total Dividends (base)"].sum()) if not monthly.empty else 0.0
+    )
+
     col1, col2 = st.columns([1, 1])
 
     with col1:
         st.metric(f"Total ({base_currency})", f"{total:,.2f}")
+        if monthly.empty:
+            st.caption("No dividends received in the last 6 months.")
         st.dataframe(monthly, width="stretch", hide_index=True)
 
     with col2:
-        fig = px.bar(
-        monthly,
-        x="Month",
-        y="Total Dividends (base)",
-        title="Monthly Dividends",
-        text_auto=".2s",
-        )
-        fig.update_layout(xaxis={"categoryorder": "array", "categoryarray": monthly["Month"].tolist()})
-        st.plotly_chart(fig, width="stretch")
-        total = monthly["Total Dividends (base)"].sum()
-    
-
-    
-
-    
+        if monthly.empty or total == 0:
+            st.caption("No monthly dividend chart to display.")
+        else:
+            fig = px.bar(
+                monthly,
+                x="Month",
+                y="Total Dividends (base)",
+                title="Monthly Dividends",
+                text_auto=".2s",
+            )
+            fig.update_layout(
+                xaxis={
+                    "categoryorder": "array",
+                    "categoryarray": monthly["Month"].tolist(),
+                }
+            )
+            st.plotly_chart(fig, width="stretch")

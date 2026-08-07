@@ -53,7 +53,10 @@ def get_base_currency() -> str:
 
 def get_app_password() -> str | None:
     raw = get_setting("APP_PASSWORD")
-    return str(raw) if raw is not None else None
+    if raw is None:
+        return None
+    password = str(raw).strip()
+    return password or None
 
 
 def get_database_url() -> str:

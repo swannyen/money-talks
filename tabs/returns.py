@@ -15,9 +15,10 @@ def render_returns(total_return_df: pd.DataFrame, realised_pl_df: pd.DataFrame) 
     st.subheader("Total Return by Ticker")
 
     if total_return_df.empty:
-        st.info("No total return data available.")
-    else:
-        st.dataframe(total_return_df, width="stretch", hide_index=True)
+        st.caption("No total return data available yet.")
+    st.dataframe(total_return_df, width="stretch", hide_index=True)
+
+    if not total_return_df.empty:
         fig = px.bar(
             total_return_df,
             x="Ticker",
@@ -31,6 +32,5 @@ def render_returns(total_return_df: pd.DataFrame, realised_pl_df: pd.DataFrame) 
 
     st.subheader("Realised P/L (Sells)")
     if realised_pl_df.empty:
-        st.info("No realised P/L to display.")
-    else:
-        st.dataframe(realised_pl_df, width="stretch", hide_index=True)
+        st.caption("No realised P/L to display yet.")
+    st.dataframe(realised_pl_df, width="stretch", hide_index=True)
