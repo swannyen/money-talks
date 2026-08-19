@@ -90,6 +90,19 @@ EMPTY_TOTAL_RETURN_COLUMNS = [
     "Total Return % (base)",
 ]
 
+EMPTY_WATCHLIST_COLUMNS = [
+    "id",
+    "Date",
+    "Portfolio",
+    "Ticker",
+    "Asset Name",
+    "Currency",
+    "Watch Price",
+    "Current Price",
+    "Change",
+    "Change %",
+]
+
 
 def create_new_transaction(transaction: Transaction) -> pd.DataFrame:
     # Validate the action
@@ -104,17 +117,25 @@ def create_new_transaction(transaction: Transaction) -> pd.DataFrame:
         )
 
     formatted_date, year = get_date_year(transaction.date)
+
+    quantity = 1 if transaction.quantity is None else transaction.quantity
+    if transaction.action == "WATCHLIST":
+        # Store the watched market price in the ticker's own currency.
+        price_per_unit = transaction.value
+        quantity = 1
+    else:
+        price_per_unit = converted_value / (quantity if quantity else 1)
+
     new_transaction = {
         "Date": formatted_date,
         "Portfolio": transaction.portfolio,
         "Ticker": transaction.ticker,
-        "Quantity": 1 if transaction.quantity is None else transaction.quantity,
+        "Quantity": quantity,
         "Currency": transaction.currency,
         "Action": transaction.action,
         "Value": transaction.value,
         "Value (base)": converted_value,
-        "Price per Unit": converted_value
-        / (transaction.quantity if transaction.quantity is not None else 1),
+        "Price per Unit": price_per_unit,
         **(
             get_ticker_info(transaction.ticker)
             if transaction.ticker not in {"NA"}
@@ -125,6 +146,14 @@ def create_new_transaction(transaction: Transaction) -> pd.DataFrame:
     new_transaction_df = pd.DataFrame([new_transaction])
 
     return new_transaction_df
+
+
+def portfolio_transactions(transactions: pd.DataFrame) -> pd.DataFrame:
+    """Return transactions excluding WATCHLIST rows."""
+    if transactions.empty or "Action" not in transactions.columns:
+        return transactions.copy()
+    actions = transactions["Action"].astype(str).str.upper().str.strip()
+    return transactions.loc[actions != "WATCHLIST"].copy()
 
 
 def prepare_transactions_df(transactions: pd.DataFrame) -> pd.DataFrame:
@@ -705,3 +734,67 @@ def generate_total_return_sheet(
     ).reset_index(drop=True)
 
     return total_return_df
+
+
+def generate_watchlist(transactions: pd.DataFrame) -> pd.DataFrame:
+    """Build a watchlist sheet from WATCHLIST transactions with live prices."""
+    empty = pd.DataFrame(columns=EMPTY_WATCHLIST_COLUMNS)
+    if transactions.empty or "Action" not in transactions.columns:
+        return empty
+
+    watch = transactions[
+        transactions["Action"].astype(str).str.upper().str.strip() == "WATCHLIST"
+    ].copy()
+    if watch.empty:
+        return empty
+
+    watch["Date"] = pd.to_datetime(watch["Date"], errors="coerce")
+    watch["Watch Price"] = pd.to_numeric(
+        watch["Price per Unit"].where(
+            pd.to_numeric(watch["Price per Unit"], errors="coerce").notna(),
+            watch["Value"],
+        ),
+        errors="coerce",
+    )
+    watch = watch.dropna(subset=["Ticker", "Watch Price"])
+    if watch.empty:
+        return empty
+
+    # Latest watch entry per portfolio + ticker
+    watch = watch.sort_values("Date").groupby(
+        ["Portfolio", "Ticker"], as_index=False
+    ).tail(1)
+
+    price_map = get_current_prices(watch["Ticker"].dropna().unique(), 4)
+    watch["Current Price"] = watch["Ticker"].map(price_map)
+    watch["Change"] = watch["Current Price"] - watch["Watch Price"]
+    watch["Change %"] = np.where(
+        watch["Watch Price"] > 0,
+        watch["Change"] / watch["Watch Price"],
+        np.nan,
+    )
+
+    for col in ("Watch Price", "Current Price", "Change", "Change %"):
+        watch[col] = watch[col].round(4)
+
+    if "Asset Name" not in watch.columns:
+        watch["Asset Name"] = ""
+    if "id" not in watch.columns:
+        watch["id"] = pd.NA
+
+    result = watch[
+        [
+            "id",
+            "Date",
+            "Portfolio",
+            "Ticker",
+            "Asset Name",
+            "Currency",
+            "Watch Price",
+            "Current Price",
+            "Change",
+            "Change %",
+        ]
+    ].sort_values(["Portfolio", "Ticker"]).reset_index(drop=True)
+
+    return result

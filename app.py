@@ -7,18 +7,22 @@ from src.helper import (
     EMPTY_DIVIDEND_RECOVERY_COLUMNS,
     EMPTY_REALISED_PL_COLUMNS,
     EMPTY_TOTAL_RETURN_COLUMNS,
+    EMPTY_WATCHLIST_COLUMNS,
     generate_dividends,
     generate_dividend_recovery_sheet,
     generate_holdings,
     generate_portfolio_summary,
     generate_realised_pl_sheet,
     generate_total_return_sheet,
+    generate_watchlist,
+    portfolio_transactions,
 )
 from tabs.dividends import render_dividends
 from tabs.holdings import render_holdings
 from tabs.overview import render_overview
 from tabs.returns import render_returns
 from tabs.transactions import render_transactions
+from tabs.watchlist import render_watchlist
 
 st.set_page_config(page_title="Money Talks Dashboard", layout="wide")
 
@@ -63,6 +67,7 @@ def build_portfolio_data(transactions_df: pd.DataFrame):
 
 
 transactions = load_transactions()
+ledger_transactions = portfolio_transactions(transactions)
 
 if transactions.empty:
     st.info(
@@ -76,7 +81,8 @@ if transactions.empty:
         realised_pl_df,
         total_return_df,
         dividend_recovery_df,
-    ) = build_portfolio_data(transactions)
+    ) = build_portfolio_data(ledger_transactions)
+    watchlist_df = pd.DataFrame(columns=EMPTY_WATCHLIST_COLUMNS)
 else:
     with st.spinner("Calculating portfolio data and fetching current prices..."):
         (
@@ -86,14 +92,29 @@ else:
             realised_pl_df,
             total_return_df,
             dividend_recovery_df,
-        ) = build_portfolio_data(transactions)
+        ) = build_portfolio_data(ledger_transactions)
+        watchlist_df = generate_watchlist(transactions)
 
-tab_overview, tab_holdings, tab_dividends, tab_returns, tab_transactions = st.tabs(
-    ["Overview", "Holdings", "Dividends", "Realised P/L & Returns", "Raw Transactions"]
+(
+    tab_overview,
+    tab_holdings,
+    tab_dividends,
+    tab_returns,
+    tab_watchlist,
+    tab_transactions,
+) = st.tabs(
+    [
+        "Overview",
+        "Holdings",
+        "Dividends",
+        "Realised P/L & Returns",
+        "Watchlist",
+        "Raw Transactions",
+    ]
 )
 
 with tab_overview:
-    render_overview(portfolio_summary, transactions)
+    render_overview(portfolio_summary, ledger_transactions)
 
 with tab_holdings:
     render_holdings(holdings_df)
@@ -104,5 +125,8 @@ with tab_dividends:
 with tab_returns:
     render_returns(total_return_df, realised_pl_df)
 
+with tab_watchlist:
+    render_watchlist(watchlist_df)
+
 with tab_transactions:
-    render_transactions(transactions, holdings_df)
+    render_transactions(ledger_transactions, holdings_df)
