@@ -14,6 +14,7 @@ class Transaction(BaseModel):
     currency: str
     action: AcceptedActions
     value: float
+    watch_price: Optional[float] = None  # WATCHLIST: price when tracking started
 
     @field_validator("portfolio")
     @classmethod

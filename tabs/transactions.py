@@ -78,7 +78,7 @@ def render_transactions(transactions_df: pd.DataFrame, holdings_df: pd.DataFrame
         st.header("Raw Transactions")
     with col2:
         st.write("")
-        if st.button("Add Transaction", width="stretch"):
+        if st.button("Add Transaction", width="stretch", key="transactions_add_btn"):
             add_transaction_dialog(holdings_df)
 
     st.caption(
@@ -111,7 +111,7 @@ def render_transactions(transactions_df: pd.DataFrame, holdings_df: pd.DataFrame
                 "or clear extra blank rows."
             )
 
-    if st.button("Apply changes", width="stretch", type="primary"):
+    if st.button("Apply changes", width="stretch", type="primary", key="transactions_apply_btn"):
         result = _apply_transaction_edits(visible_df, edited)
         if result is None:
             return

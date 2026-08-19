@@ -5,15 +5,14 @@ import plotly.express as px
 import streamlit as st
 from pandas.io.formats.style import Styler
 
+from src.table_styles import row_highlight_style
+
 _BAR_TRACE_KWARGS = {
     "textfont_size": 12,
     "textangle": 0,
     "textposition": "outside",
     "cliponaxis": False,
 }
-
-_GREEN = "background-color: #d8f3dc"
-_RED = "background-color: #f8d7da"
 
 _FILTER_ALL = "All"
 _FILTER_GREEN = "Show green"
@@ -32,6 +31,7 @@ def render_holdings(holdings_df: pd.DataFrame) -> None:
         "Highlight by price vs average cost",
         options=[_FILTER_ALL, _FILTER_GREEN, _FILTER_RED],
         horizontal=True,
+        key="holdings_highlight",
         help=(
             "Green: current price above avg cost (in profit). "
             "Red: current price below avg cost (candidates to average down)."
@@ -102,7 +102,8 @@ def _style_holdings(
     if highlight_mode == _FILTER_ALL:
         return holdings_df.style
 
-    colour = _GREEN if highlight_mode == _FILTER_GREEN else _RED
+    kind = "green" if highlight_mode == _FILTER_GREEN else "red"
+    colour = row_highlight_style(kind)
     if highlight_mode == _FILTER_GREEN:
         should_highlight = above_cost.fillna(False).astype(bool)
     else:

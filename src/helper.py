@@ -98,6 +98,7 @@ EMPTY_WATCHLIST_COLUMNS = [
     "Asset Name",
     "Currency",
     "Watch Price",
+    "Target Value",
     "Current Price",
     "Change",
     "Change %",
@@ -120,9 +121,20 @@ def create_new_transaction(transaction: Transaction) -> pd.DataFrame:
 
     quantity = 1 if transaction.quantity is None else transaction.quantity
     if transaction.action == "WATCHLIST":
-        # Store the watched market price in the ticker's own currency.
-        price_per_unit = transaction.value
+        watch_price = (
+            transaction.watch_price
+            if transaction.watch_price is not None
+            else transaction.value
+        )
+        target_value = transaction.value
+        price_per_unit = watch_price
         quantity = 1
+        converted_value = target_value
+        if transaction.currency != BASE_CURRENCY:
+            fx_rates = get_fx_rates(BASE_CURRENCY, [transaction.currency])
+            converted_value = convert_amount_to_base(
+                target_value, fx_rates[transaction.currency]
+            )
     else:
         price_per_unit = converted_value / (quantity if quantity else 1)
 
@@ -133,7 +145,7 @@ def create_new_transaction(transaction: Transaction) -> pd.DataFrame:
         "Quantity": quantity,
         "Currency": transaction.currency,
         "Action": transaction.action,
-        "Value": transaction.value,
+        "Value": transaction.value if transaction.action != "WATCHLIST" else target_value,
         "Value (base)": converted_value,
         "Price per Unit": price_per_unit,
         **(
@@ -749,13 +761,8 @@ def generate_watchlist(transactions: pd.DataFrame) -> pd.DataFrame:
         return empty
 
     watch["Date"] = pd.to_datetime(watch["Date"], errors="coerce")
-    watch["Watch Price"] = pd.to_numeric(
-        watch["Price per Unit"].where(
-            pd.to_numeric(watch["Price per Unit"], errors="coerce").notna(),
-            watch["Value"],
-        ),
-        errors="coerce",
-    )
+    watch["Watch Price"] = pd.to_numeric(watch["Price per Unit"], errors="coerce")
+    watch["Target Value"] = pd.to_numeric(watch["Value"], errors="coerce")
     watch = watch.dropna(subset=["Ticker", "Watch Price"])
     if watch.empty:
         return empty
@@ -774,7 +781,7 @@ def generate_watchlist(transactions: pd.DataFrame) -> pd.DataFrame:
         np.nan,
     )
 
-    for col in ("Watch Price", "Current Price", "Change", "Change %"):
+    for col in ("Watch Price", "Target Value", "Current Price", "Change", "Change %"):
         watch[col] = watch[col].round(4)
 
     if "Asset Name" not in watch.columns:
@@ -791,6 +798,7 @@ def generate_watchlist(transactions: pd.DataFrame) -> pd.DataFrame:
             "Asset Name",
             "Currency",
             "Watch Price",
+            "Target Value",
             "Current Price",
             "Change",
             "Change %",
