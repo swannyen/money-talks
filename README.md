@@ -12,7 +12,9 @@ A personal investment dashboard for tracking **multiple portfolios** in one plac
 | **Realised P/L & Returns** | Total return per ticker and realised P/L on sells |
 | **Raw Transactions** | View, add, edit, and delete transactions in the database |
 
-Supported transaction actions: `BUY`, `SELL`, `DIVIDEND`, `DEPOSIT`, `FEE`.
+Supported transaction actions: `BUY`, `SELL`, `DIVIDEND`, `DEPOSIT`, `FEE`, `WATCHLIST`.
+
+`WATCHLIST` entries store the price you started watching at and appear on the **Watchlist** tab (not in Raw Transactions or portfolio calculations).
 
 ---
 
@@ -116,6 +118,7 @@ Open **Raw Transactions → Add Transaction**.
 
 - **BUY / SELL / DEPOSIT / FEE**: enter ticker manually (`NA` for cash deposits/withdrawals).
 - **DIVIDEND**: ticker is chosen from holdings with quantity &gt; 0 in the selected portfolio; quantity is prefilled from your open position.
+- **WATCHLIST**: add from the **Watchlist** tab — the live price (or a price you enter) is stored as your watch price.
 
 Fields are saved to Supabase. FX conversion and asset metadata (name, asset class) are filled automatically when possible via Yahoo Finance.
 

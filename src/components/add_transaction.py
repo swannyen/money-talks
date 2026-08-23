@@ -10,6 +10,10 @@ from src.helper import create_new_transaction
 from src.models.actions import AcceptedActions
 from src.models.transaction import Transaction
 
+PORTFOLIO_ACTIONS = [
+    action for action in get_args(AcceptedActions) if action != "WATCHLIST"
+]
+
 
 @st.dialog("Add Transaction", width="large")
 def add_transaction_dialog(holdings_df: pd.DataFrame):
@@ -20,7 +24,7 @@ def add_transaction_dialog(holdings_df: pd.DataFrame):
     with portfolio_col:
         portfolio = st.selectbox("Portfolio", get_portfolios())
     with action_col:
-        action = st.selectbox("Action", get_args(AcceptedActions))
+        action = st.selectbox("Action", PORTFOLIO_ACTIONS)
 
     open_positions = pd.DataFrame()
     if not holdings_df.empty:
@@ -73,7 +77,7 @@ def add_transaction_dialog(holdings_df: pd.DataFrame):
         transaction = Transaction(
             date=str(tx_date),
             portfolio=portfolio,
-            ticker=ticker,
+            ticker=str(ticker).strip(),
             quantity=int(quantity) if quantity > 0 else None,
             currency=currency,
             action=action,

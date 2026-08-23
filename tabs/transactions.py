@@ -78,17 +78,23 @@ def render_transactions(transactions_df: pd.DataFrame, holdings_df: pd.DataFrame
         st.header("Raw Transactions")
     with col2:
         st.write("")
-        if st.button("Add Transaction", width="stretch"):
+        if st.button("Add Transaction", width="stretch", key="transactions_add_btn"):
             add_transaction_dialog(holdings_df)
 
     st.caption(
         "Edit cells to change the rows, click on **Apply Changes** to save them, "
-        "or remove a row to delete it."
+        "or remove a row to delete it. Watchlist entries are managed on the "
+        "**Watchlist** tab and are hidden here."
     )
 
-    visible_cols = [c for c in transactions_df.columns if c != "id"]
+    visible_df = transactions_df
+    if not transactions_df.empty and "Action" in transactions_df.columns:
+        actions = transactions_df["Action"].astype(str).str.upper().str.strip()
+        visible_df = transactions_df.loc[actions != "WATCHLIST"].copy()
+
+    visible_cols = [c for c in visible_df.columns if c != "id"]
     edited = st.data_editor(
-        transactions_df,
+        visible_df,
         width="stretch",
         hide_index=True,
         num_rows="delete",
@@ -105,8 +111,8 @@ def render_transactions(transactions_df: pd.DataFrame, holdings_df: pd.DataFrame
                 "or clear extra blank rows."
             )
 
-    if st.button("Apply changes", width="stretch", type="primary"):
-        result = _apply_transaction_edits(transactions_df, edited)
+    if st.button("Apply changes", width="stretch", type="primary", key="transactions_apply_btn"):
+        result = _apply_transaction_edits(visible_df, edited)
         if result is None:
             return
 
